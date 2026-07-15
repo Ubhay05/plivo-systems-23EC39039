@@ -21,8 +21,7 @@ buffer_slot jitter_buffer[BUFFER_SIZE];
 
 int main() {
     int in_fd = socket(AF_INET, SOCK_DGRAM, 0);
-    
-    // 2ms timeout to keep polling the socket rapidly
+
     struct timeval tv;
     tv.tv_sec = 0;
     tv.tv_usec = 2000; 
@@ -83,8 +82,6 @@ int main() {
                 }
             }
         }
-
-        // Give the buffer a 3-frame cushion headstart to absorb network jitter
         if (!buffer_primed) {
             if (highest_seq_seen >= 3) {
                 buffer_primed = true;
@@ -95,8 +92,6 @@ int main() {
 
         while (true) {
             int out_idx = next_expected_seq % BUFFER_SIZE;
-            
-            // If the packet hasn't arrived yet, only skip it if the network stream has moved well past it
             if (!jitter_buffer[out_idx].valid && (highest_seq_seen < next_expected_seq + 3)) {
                 break; 
             }
@@ -106,9 +101,8 @@ int main() {
 
             if (jitter_buffer[out_idx].valid) {
                 std::memcpy(output_buf + 4, jitter_buffer[out_idx].payload, 160);
-                jitter_buffer[out_idx].valid = false; // Reset slot
+                jitter_buffer[out_idx].valid = false; 
             } else {
-                // CRITICAL FIX: Send a blank payload to keep the player aligned!
                 std::memset(output_buf + 4, 0, 160);
             }
             
